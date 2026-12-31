@@ -14,36 +14,25 @@ def create_desktop_organize_folder():
     return organize_folder_path
 
 def organize_desktop(desktop_folder, organize_folder):
-    # Alle Dateien und Ordner auf dem Desktop auswählen
-    all_files = [file for file in desktop_folder.iterdir()]
-
-    # Ordner für verschiedene Dateitypen erstellen
-    file_type_folders = {}
-
-    for file in all_files:
-        # Ignoriere das aktuelle Skript und den Ordner "DesktopOrganizer"
-        if file.name.lower() == "desktoporganizer.py" or file.name.lower() == "desktoporganizer":
+    for file in list(desktop_folder.iterdir()):
+        if file.name.lower() in ("desktoporganizer.py", "desktoporganizer"):
+            continue
+        if file.is_symlink() or not file.is_file():
             continue
 
-        # Zielordner für die Datei
-        destination_folder = organize_folder / file.suffix[1:].lower()
-
-        # Zielordner für 'Alles'
-        alles_folder = organize_folder / "Alles"
-
+        destination_folder = organize_folder / (file.suffix[1:].lower() or "Alles")
         try:
-            # Versuche, die Datei in den entsprechenden Ordner zu verschieben
+            if organize_folder.is_symlink() or destination_folder.is_symlink():
+                print(f"Zielordner ist eine Verknüpfung. '{file.name}' bleibt auf dem Desktop.")
+                continue
+            destination_folder.mkdir(exist_ok=True)
+            destination = destination_folder / file.name
+            if os.path.lexists(destination):
+                print(f"'{destination}' existiert bereits. '{file.name}' wurde nicht verschoben.")
+                continue
             shutil.move(file, destination_folder)
             print(f"Die Datei '{file.name}' wurde in '{destination_folder}' verschoben.")
-        except FileNotFoundError:
-            # Falls die Datei nicht gefunden wird, verschiebe sie in 'Alles'
-            shutil.move(file, alles_folder)
-            print(f"Die Datei '{file.name}' wurde in '{alles_folder}' verschoben.")
-        except IsADirectoryError:
-            # Falls es sich um einen Ordner handelt, verschiebe ihn in 'Alles'
-            shutil.move(file, alles_folder)
-            print(f"Der Ordner '{file.name}' wurde in '{alles_folder}' verschoben.")
-        except Exception as e:
+        except (OSError, shutil.Error) as e:
             print(f"Fehler beim Verschieben der Datei '{file.name}': {e}")
 
     print(f"Desktop wurde organisiert! Dateien befinden sich in '{organize_folder}'.")
